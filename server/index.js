@@ -13,11 +13,16 @@ const startServer = async () => {
 
     await connectDB();
 
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, () => {
       console.log(`PingGuard server running on port ${PORT}`);
 
       startMonitorScheduler();
     });
+
+    // Keep connections open longer than the hosting proxy does,
+    // so the proxy never reuses a connection Node already closed.
+    server.keepAliveTimeout = 120 * 1000;
+    server.headersTimeout = 125 * 1000;
   } catch (error) {
     console.error("Server startup failed:", error.message);
     process.exit(1);

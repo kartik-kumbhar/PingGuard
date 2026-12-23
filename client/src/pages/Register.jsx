@@ -52,7 +52,7 @@ function Register() {
       });
 
       toast.success(
-        "Registration successful! Please check your Gmail and click the verification link before logging in.",
+        "Registration successful!",
         { autoClose: 8000 },
       );
 

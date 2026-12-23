@@ -90,12 +90,23 @@ export const register = async (req, res, next) => {
     }
 
     const { organization, email, password } = parsed.data;
+    
+        
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // Same email already signed up but never verified: replace the details, resend the link.
+    // Set REQUIRE_EMAIL_VERIFICATION=false in the environment to skip verification.
+    const requireVerification = process.env.REQUIRE_EMAIL_VERIFICATION !== "false";
+
+    // Same email already signed up but never verified: replace the details.
     let user = await User.findOneAndUpdate(
       { email, emailVerified: false },
-      { $set: { organization, passwordHash } },
+      {
+        $set: {
+          organization,
+          passwordHash,
+          ...(requireVerification ? {} : { emailVerified: true }),
+        },
+      },
       { returnDocument: "after" },
     );
 
@@ -106,7 +117,7 @@ export const register = async (req, res, next) => {
           email,
           passwordHash,
           alertEmail: email,
-          emailVerified: false,
+          emailVerified: !requireVerification,
         });
       } catch (error) {
         if (error.code === 11000) {
@@ -117,6 +128,14 @@ export const register = async (req, res, next) => {
         }
         throw error;
       }
+    }
+
+    // Verification is off: the account is ready, no email needed.
+    if (!requireVerification) {
+      return res.status(201).json({
+        success: true,
+        message: "Registration successful. You can log in now.",
+      });
     }
 
     try {

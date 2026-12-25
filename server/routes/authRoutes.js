@@ -4,7 +4,6 @@ import {
   register,
   verifyEmail,
   resendVerification,
-  // googleAuth,
   login,
   getMe,
   updateMe,
@@ -17,7 +16,6 @@ const router = express.Router();
 router.post("/register", register);
 router.get("/verify-email", verifyEmail);
 router.post("/resend-verification", resendVerification);
-// router.post("/google", googleAuth);
 router.post("/login", login);
 router.get("/me", protect, getMe);
 router.patch("/me", protect, updateMe);

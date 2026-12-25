@@ -11,15 +11,22 @@ const app = express();
 
 // Behind a reverse proxy (Render, Nginx...), trust it so rate limits use the real client IP.
 if (process.env.TRUST_PROXY) {
-  app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+  app.set(
+    "trust proxy",
+    Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY,
+  );
 }
+
 // Security headers
 app.use(helmet());
 
 // CORS configuration
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: (process.env.CLIENT_URL || "http://localhost:5173").replace(
+      /\/+$/,
+      "",
+    ),
   }),
 );
 
@@ -51,7 +58,6 @@ const authLimiter = rateLimit({
 app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/register", authLimiter);
 app.use("/api/auth/resend-verification", authLimiter);
-// app.use("/api/auth/google", authLimiter);
 app.use("/api/auth", authRoutes);
 
 app.use("/api/monitors", monitorRoutes);

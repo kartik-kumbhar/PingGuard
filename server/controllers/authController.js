@@ -1,6 +1,5 @@
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { OAuth2Client } from "google-auth-library";
 
 import User from "../models/User.js";
 import generateToken from "../utils/generateToken.js";
@@ -9,12 +8,6 @@ import {
   readVerificationToken,
 } from "../utils/verificationToken.js";
 import { sendVerificationEmail } from "../services/verificationEmailService.js";
-
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-
-const googleSchema = z.object({
-  credential: z.string().min(20).max(4096),
-});
 
 const gmailEmail = z
   .string()
@@ -75,8 +68,9 @@ const serializeUser = (user) => ({
   telegramEnabled: user.telegramEnabled,
 });
 
-// REGISTER: create an UNVERIFIED account and email a verification link.
-// No JWT is returned; the user must verify first, then log in.
+// REGISTER: create the account. By default it starts UNVERIFIED and a verification
+// link is emailed; set REQUIRE_EMAIL_VERIFICATION=false to skip verification.
+// No JWT is returned; the user must log in afterwards.
 export const register = async (req, res, next) => {
   try {
     const parsed = registerSchema.safeParse(req.body);
@@ -90,12 +84,10 @@ export const register = async (req, res, next) => {
     }
 
     const { organization, email, password } = parsed.data;
-    
-        
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // Set REQUIRE_EMAIL_VERIFICATION=false in the environment to skip verification.
-    const requireVerification = process.env.REQUIRE_EMAIL_VERIFICATION !== "false";
+    const requireVerification =
+      process.env.REQUIRE_EMAIL_VERIFICATION !== "false";
 
     // Same email already signed up but never verified: replace the details.
     let user = await User.findOneAndUpdate(
@@ -162,7 +154,10 @@ export const register = async (req, res, next) => {
 
 // VERIFY EMAIL: opened from the email link, then redirects to the frontend.
 export const verifyEmail = async (req, res, next) => {
-  const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+  const clientUrl = (process.env.CLIENT_URL || "http://localhost:5173").replace(
+    /\/+$/,
+    "",
+  );
   const failed = `${clientUrl}/login?verified=false`;
 
   try {
@@ -243,114 +238,6 @@ export const resendVerification = async (req, res, next) => {
     next(error);
   }
 };
-
-// GOOGLE SIGN-IN / SIGN-UP: verifies Google's ID token, then logs in or creates the user.
-// export const googleAuth = async (req, res, next) => {
-//   try {
-//     const parsed = googleSchema.safeParse(req.body);
-
-//     if (!parsed.success) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Google credential is required",
-//       });
-//     }
-
-//     let payload;
-
-//     try {
-//       // Checks signature, expiry, issuer and that the token was issued for OUR client ID.
-//       const ticket = await googleClient.verifyIdToken({
-//         idToken: parsed.data.credential,
-//         audience: process.env.GOOGLE_CLIENT_ID,
-//       });
-//       payload = ticket.getPayload();
-//     } catch {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Invalid Google sign-in",
-//       });
-//     }
-
-//     const email = payload?.email?.toLowerCase();
-
-//     if (!payload?.sub || !email || payload.email_verified !== true) {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Google account email is not verified",
-//       });
-//     }
-
-//     if (email.split("@")[1] !== "gmail.com") {
-//       return res.status(403).json({
-//         success: false,
-//         message: "Only Gmail accounts (@gmail.com) are allowed",
-//       });
-//     }
-
-//     let isNewUser = false;
-
-//     // 1) Returning Google user
-//     let user = await User.findOne({ googleId: payload.sub });
-
-//     // 2a) Unverified email/password signup for this email: Google now proves ownership,
-//     //     so link it, mark it verified and drop the password someone else may have set.
-//     if (!user) {
-//       user = await User.findOneAndUpdate(
-//         { email, emailVerified: false, googleId: { $exists: false } },
-//         {
-//           $set: { googleId: payload.sub, emailVerified: true },
-//           $unset: { passwordHash: 1 },
-//         },
-//         { returnDocument: "after" },
-//       );
-//     }
-
-//     // 2b) Verified (or older) email/password account with the same email: just link it
-//     if (!user) {
-//       user = await User.findOneAndUpdate(
-//         { email, googleId: { $exists: false } },
-//         { $set: { googleId: payload.sub, emailVerified: true } },
-//         { returnDocument: "after" },
-//       );
-//     }
-
-//     // 3) Brand-new user
-//     if (!user) {
-//       try {
-//         user = await User.create({
-//           email,
-//           googleId: payload.sub,
-//           alertEmail: email,
-//           emailVerified: true,
-//         });
-//         isNewUser = true;
-//       } catch (error) {
-//         if (error.code === 11000) {
-//           return res.status(409).json({
-//             success: false,
-//             message: "An account with this email already exists",
-//           });
-//         }
-//         throw error;
-//       }
-//     }
-
-//     const token = generateToken(user._id);
-
-//     return res.status(isNewUser ? 201 : 200).json({
-//       success: true,
-//       message: isNewUser ? "Registration successful" : "Login successful",
-//       token,
-//       user: {
-//         id: user._id,
-//         email: user.email,
-//       },
-//     });
-//   } catch (error) {
-//     next(error);
-//   }
-// };
 
 // LOGIN USER
 export const login = async (req, res, next) => {

@@ -6,7 +6,7 @@ It helps users track the **uptime of their websites**, view **response-time anal
 ---
 
 ## 🚀 Live Demo
-🔗 https://pingguard-henna.vercel.app
+🔗 https://ping-guard-seven.vercel.app/
 
 ---
 
